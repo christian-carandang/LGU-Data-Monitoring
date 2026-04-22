@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LGU Backend API Tester (FINAL)</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f4f9; padding: 20px; }
+        .container { max-width: 700px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        h2 { border-bottom: 2px solid #333; padding-bottom: 10px; margin-top: 30px; color: #333;}
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .form-group input { width: 100%; padding: 8px; box-sizing: border-box; }
+        button { background-color: #0056b3; color: white; border: none; padding: 10px 15px; cursor: pointer; border-radius: 4px; font-weight: bold;}
+        button:hover { opacity: 0.9; }
+        .response-box { background-color: #222; color: #0f0; padding: 15px; border-radius: 4px; margin-top: 15px; font-family: monospace; white-space: pre-wrap; word-wrap: break-word; min-height: 50px; max-height: 300px; overflow-y: auto;}
+        .status-badge { display: inline-block; padding: 5px 10px; background: #e0a800; color: #fff; border-radius: 15px; font-size: 12px; margin-bottom: 15px;}
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>LGU System - API Tester (Final)</h1>
+    <div id="authStatus" class="status-badge" style="background: #dc3545;">Hindi ka pa naka-login</div>
+
+    <!-- TEST 1: LOGIN -->
+    <h2>1. Mag-Login Muna</h2>
+    <div class="form-group">
+        <label>Username (I-type ang: hr_admin)</label>
+        <input type="text" id="loginUsername" value="hr_admin">
+    </div>
+    <div class="form-group">
+        <label>Password (I-type ang: admin123)</label>
+        <input type="password" id="loginPassword" value="admin123">
+    </div>
+    <button onclick="testLogin()">I-test ang Login</button>
+    <div id="loginResponse" class="response-box">Dito lalabas ang resulta...</div>
+
+    <!-- TEST 4: ADD EMPLOYEE -->
+    <h2>2. I-test ang Paggawa ng Empleyado (HR Only)</h2>
+    <p><i>Kailangan naka-login ka muna bilang HR_ADMIN sa Step 1.</i></p>
+    <div class="form-group">
+        <label>Buong Pangalan</label>
+        <input type="text" id="empFullName" placeholder="Hal: Juan Dela Cruz">
+    </div>
+    <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="empUsername" placeholder="Hal: juan_employee">
+    </div>
+    <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="empPassword" placeholder="Hal: pass123">
+    </div>
+    <div class="form-group">
+        <label>Office ID (1 para sa HR, 2 pataas para sa iba)</label>
+        <input type="number" id="empOfficeId" value="1">
+    </div>
+    <button style="background-color: #6f42c1;" onclick="testAddUser()">Gumawa ng Account</button>
+    <div id="addUserResponse" class="response-box">Dito lalabas ang resulta...</div>
+
+    <!-- TEST 2: SEND FILE -->
+    <h2>3. I-test ang Pagpasa ng File</h2>
+    <div class="form-group">
+        <label>Pumili ng File:</label>
+        <input type="file" id="fileInput">
+    </div>
+    <div class="form-group">
+        <label>Receiver Office ID (I-type ang: 1)</label>
+        <input type="number" id="receiverOfficeId" value="1">
+    </div>
+    <button style="background-color: #28a745;" onclick="testSendFile()">I-send ang File</button>
+    <div id="sendResponse" class="response-box">Dito lalabas ang resulta...</div>
+
+    <!-- TEST 3: CHECK INBOX -->
+    <h2>4. I-test ang Inbox ng Opisina</h2>
+    <button style="background-color: #17a2b8;" onclick="testInbox()">Tingnan ang Inbox</button>
+    <div id="inboxResponse" class="response-box">Dito lalabas ang resulta...</div>
+
+</div>
+
+<script>
+    let globalToken = ''; 
+
+    // Function 1: LOGIN
+    async function testLogin() {
+        const user = document.getElementById('loginUsername').value;
+        const pass = document.getElementById('loginPassword').value;
+        const resBox = document.getElementById('loginResponse');
+        const statusBadge = document.getElementById('authStatus');
+        
+        resBox.innerText = "Naglo-loading...";
+
+        try {
+            const response = await fetch('http://localhost:5000/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: user, password: pass })
+            });
+
+            const data = await response.json();
+            resBox.innerText = JSON.stringify(data, null, 2);
+
+            if (data.token) {
+                globalToken = data.token; 
+                statusBadge.innerText = "Naka-login ka na bilang: " + data.portal_data.role + " (" + data.portal_data.office_name + ")";
+                statusBadge.style.background = "#28a745";
+            }
+        } catch (error) {
+            resBox.innerText = "Error: Siguraduhing naka-ON ang Command Prompt server mo.";
+        }
+    }
+
+    // Function 4: ADD USER
+    async function testAddUser() {
+        const fullName = document.getElementById('empFullName').value;
+        const username = document.getElementById('empUsername').value;
+        const password = document.getElementById('empPassword').value;
+        const officeId = document.getElementById('empOfficeId').value;
+        const resBox = document.getElementById('addUserResponse');
+
+        if (!globalToken) {
+            alert("Kailangan mo munang mag-login sa Step 1!");
+            return;
+        }
+
+        resBox.innerText = "Ginagawa ang account...";
+
+        try {
+            const response = await fetch('http://localhost:5000/api/users/add', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + globalToken 
+                },
+                body: JSON.stringify({ 
+                    office_id: officeId, 
+                    username: username, 
+                    password: password, 
+                    full_name: fullName 
+                })
+            });
+
+            const data = await response.json();
+            resBox.innerText = JSON.stringify(data, null, 2);
+        } catch (error) {
+            resBox.innerText = "Error: " + error.message;
+        }
+    }
+
+    // Function 2: SEND FILE
+    async function testSendFile() {
+        const fileInput = document.getElementById('fileInput');
+        const receiverId = document.getElementById('receiverOfficeId').value;
+        const resBox = document.getElementById('sendResponse');
+
+        if (!globalToken) {
+            alert("Kailangan mo munang mag-login sa Step 1!");
+            return;
+        }
+        if (fileInput.files.length === 0) {
+            alert("Pumili ka muna ng file na ipapasa!");
+            return;
+        }
+
+        resBox.innerText = "Ipinapadala ang file...";
+
+        const formData = new FormData();
+        formData.append('document', fileInput.files[0]); 
+        formData.append('receiver_office_id', receiverId);
+
+        try {
+            const response = await fetch('http://localhost:5000/api/files/send', {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + globalToken 
+                },
+                body: formData
+            });
+
+            const data = await response.json();
+            resBox.innerText = JSON.stringify(data, null, 2);
+        } catch (error) {
+            resBox.innerText = "Error sa pagpasa: " + error.message;
+        }
+    }
+
+    // Function 3: CHECK INBOX
+    async function testInbox() {
+        const resBox = document.getElementById('inboxResponse');
+
+        if (!globalToken) {
+            alert("Kailangan mo munang mag-login sa Step 1!");
+            return;
+        }
+
+        resBox.innerText = "Kinukuha ang mga mensahe sa database...";
+
+        try {
+            const response = await fetch('http://localhost:5000/api/files/inbox', {
+                method: 'GET',
+                headers: {
+                    'Authorization': 'Bearer ' + globalToken
+                }
+            });
+
+            const data = await response.json();
+            resBox.innerText = JSON.stringify(data, null, 2);
+        } catch (error) {
+            resBox.innerText = "Error sa pagkuha ng inbox: " + error.message;
+        }
+    }
+</script>
+
+</body>
+</html>
